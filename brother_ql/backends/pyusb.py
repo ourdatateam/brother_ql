@@ -98,7 +98,14 @@ class BrotherQLBackendPyUSB(BrotherQLBackendGeneric):
             self.was_kernel_driver_active = False
 
         # set the active configuration. With no arguments, the first configuration will be the active one
-        self.dev.set_configuration()
+        try:
+            self.dev.set_configuration()
+        except usb.core.USBError:
+            # Device is in a stuck state (EBUSY etc) - reset and retry once.
+            # Happens on Brother QL printers after an aborted job: claim_interface
+            # returns EBUSY even with no kernel driver bound and no userspace handle open.
+            self.dev.reset()
+            self.dev.set_configuration()
 
         cfg = self.dev.get_active_configuration()
         intf = usb.util.find_descriptor(cfg, bInterfaceClass=7)
